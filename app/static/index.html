@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pi Lens Shorts Studio</title>
+<style>
+  :root { --bg:#161616; --fg:#ffffff; --muted:#a3a3a3; --card:#1f1f1f;
+          --yellow:#FFE600; --line:#2e2e2e; --green:#3ddc84; --red:#ff5c5c; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, sans-serif; line-height:1.5;
+         height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); flex:0 0 auto; }
+  h1 { margin:0; font-size:22px; letter-spacing:-0.02em; }
+  h1 span { color:var(--yellow); }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  button { cursor:pointer; border:none; border-radius:9999px; padding:9px 16px;
+           font-size:14px; font-weight:600; }
+  .primary { background:var(--yellow); color:#161616; }
+  .ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  .danger { background:transparent; color:var(--red); border:1px solid #4a2a2a; padding:5px 12px; font-size:12px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  select, input { background:var(--card); color:var(--fg); border:1px solid var(--line);
+           border-radius:8px; padding:9px 12px; font-size:14px; width:100%; }
+  label { color:var(--muted); font-size:12px; text-transform:uppercase;
+          letter-spacing:.06em; display:block; margin:12px 0 5px; }
+
+  /* Fills the remaining height; header stays put, only .content scrolls. */
+  .layout { display:flex; gap:0; flex:1 1 auto; min-height:0; }
+  .side { width:300px; flex:0 0 300px; border-right:1px solid var(--line);
+          padding:20px; overflow-y:auto; }   /* sticky feel: own scroll, header fixed above */
+  .side h3 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 4px; }
+  .content { flex:1; padding:24px 28px; overflow-y:auto; }
+  .warn { color:var(--red); font-size:13px; margin-top:8px; }
+  .muted { color:var(--muted); }
+
+  /* Right drawer for the generation / job panel */
+  .drawer { position:fixed; top:0; right:0; height:100vh; width:640px; max-width:92vw;
+            background:var(--bg); border-left:1px solid var(--line); z-index:50;
+            transform:translateX(100%); transition:transform .28s ease;
+            display:flex; flex-direction:column; box-shadow:-16px 0 40px rgba(0,0,0,.4); }
+  .drawer.open { transform:translateX(0); }
+  .drawer-head { flex:0 0 auto; padding:16px 20px; border-bottom:1px solid var(--line);
+                 display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .drawer-body { flex:1 1 auto; overflow-y:auto; padding:18px 20px; }
+  .drawer-close { background:transparent; color:var(--fg); border:1px solid var(--line);
+                  border-radius:9999px; padding:4px 12px; font-size:13px; }
+  .scrim { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:40;
+           opacity:0; pointer-events:none; transition:opacity .28s ease; }
+  .scrim.open { opacity:1; pointer-events:auto; }
+
+  /* Ideas table */
+  .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .seg { display:flex; gap:6px; }
+  .seg button { background:transparent; color:var(--muted); border:1px solid var(--line);
+                border-radius:9999px; padding:5px 14px; font-size:12px; }
+  .seg button.active { background:var(--fg); color:#161616; border-color:var(--fg); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:11px; text-transform:uppercase;
+       letter-spacing:.06em; padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.made td { opacity:.6; }
+  .ttl { font-weight:600; }
+  .sub2 { color:var(--muted); font-size:12px; }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+  .tag { background:#262626; color:#cfcfcf; font-size:10px; padding:2px 8px; border-radius:9999px; }
+  .badge { background:var(--yellow); color:#161616; font-size:10px; font-weight:700;
+           padding:2px 8px; border-radius:9999px; text-transform:uppercase; }
+  .rowbtns { display:flex; gap:8px; white-space:nowrap; }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:14px; font-size:13px; color:var(--muted); }
+  .pager button { padding:5px 12px; font-size:12px; }
+
+  /* Params popover */
+  .params { background:var(--card); border:1px solid var(--line); border-radius:14px;
+            padding:16px; margin:14px 0; display:none; }
+  .params.open { display:block; }
+  .prow { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  @media(max-width:700px){ .prow{grid-template-columns:1fr;} .side{width:100%;flex:none;} .layout{flex-direction:column;} }
+
+  /* Job / player (unchanged look) */
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
+  .steps { font-family: ui-monospace, monospace; font-size:13px; color:#d6d6d6; white-space:pre-wrap; max-height:280px; overflow:auto; }
+  .steps .now { color:var(--yellow); } .steps .t { color:#6f6f6f; }
+  .scores { display:flex; gap:16px; margin-top:10px; flex-wrap:wrap; font-size:13px; }
+  .pill { padding:4px 10px; border-radius:9999px; background:#262626; }
+  video { width:100%; max-width:340px; border-radius:14px; border:1px solid var(--line); margin-top:12px; background:#000; display:block; }
+  video::cue { font-size:110%; background:rgba(0,0,0,.6); color:#fff; }
+  .kithdr { font-size:15px; font-weight:700; margin-bottom:4px; }
+  .hint { color:var(--muted); font-weight:400; font-size:12px; }
+  .promo { display:flex; gap:20px; flex-wrap:wrap; margin-top:12px; }
+  .fieldlabel { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:14px 0 6px; display:flex; gap:8px; align-items:center; }
+  .field { background:#0f0f0f; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; color:var(--fg); width:100%; }
+  .ta { min-height:150px; resize:vertical; font-family:ui-monospace,monospace; white-space:pre-wrap; }
+  .copy { background:var(--yellow); color:#161616; border:none; border-radius:9999px; font-size:11px; font-weight:700; padding:2px 10px; }
+  .thumb { width:180px; border-radius:10px; border:1px solid var(--line); display:block; margin-bottom:6px; }
+  .tabs { display:flex; gap:8px; margin:12px 0 8px; }
+  .jtab { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:9999px; padding:5px 14px; font-size:12px; }
+  .jtab.active { background:var(--fg); color:#161616; }
+  .langtabs { display:flex; gap:8px; margin-top:12px; }
+  .tab { background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:9999px; padding:6px 16px; font-size:13px; font-weight:600; }
+  .tab.active { background:var(--yellow); color:#161616; }
+  a.dl { color:var(--yellow); font-size:14px; }
+  .dlrow { display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pi Lens <span>Shorts</span> Studio</h1>
+  <div class="sub">Pick a syllabus topic → auto-build a clear animated short → publish kit ready.</div>
+</header>
+
+<div class="layout">
+  <!-- LEFT SIDE PANEL: generate controls + filters -->
+  <aside class="side">
+    <h3>Generate ideas</h3>
+    <div class="hint">Filter by exam, then class &amp; subject.</div>
+    <label>Exam</label>
+    <select id="fExam"></select>
+    <label id="fClassLabel">Class</label>
+    <select id="fClass"></select>
+    <label>Subject</label>
+    <select id="fSubject"></select>
+    <button class="primary" id="generate" style="width:100%; margin-top:16px;">Generate ideas</button>
+    <div id="providerWarn" class="warn hidden"></div>
+
+    <h3 style="margin-top:28px;">List</h3>
+    <div class="seg" id="listToggle">
+      <button data-list="active" class="active">Active</button>
+      <button data-list="deleted">Deleted</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT: ideas table + job -->
+  <main class="content">
+    <div class="toolbar">
+      <strong id="listTitle">Idea repository</strong>
+      <span class="muted" id="ideaCount"></span>
+    </div>
+
+    <!-- Per-short parameters (shown when you click Make) -->
+    <div class="params" id="params">
+      <div class="kithdr">Short settings for: <span id="paramFor" style="color:var(--yellow)"></span></div>
+      <div class="prow">
+        <div><label>Duration</label><select id="pDuration"></select></div>
+        <div><label>Voice</label><select id="pVoice"></select></div>
+        <div><label>Opening tone</label><select id="pTone"></select></div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:10px;">
+        <button class="primary" id="paramGo">Make this short</button>
+        <button class="ghost" id="paramCancel">Cancel</button>
+      </div>
+    </div>
+
+    <table id="ideaTable">
+      <thead><tr><th>Topic</th><th>Tags</th><th style="width:190px;">Actions</th></tr></thead>
+      <tbody id="ideaBody"></tbody>
+    </table>
+    <div class="pager" id="pager"></div>
+  </main>
+</div>
+
+<!-- RIGHT DRAWER: generation / job panel slides in from the right -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="job">
+  <div class="drawer-head">
+    <div>
+      <strong id="jobTitle"></strong>
+      <div><span id="jobTimer" class="pill">⏱ 0:00</span> <span id="jobStatus" class="pill"></span></div>
+    </div>
+    <button class="drawer-close" id="jobClose">Close</button>
+  </div>
+  <div class="drawer-body">
+    <div class="tabs">
+      <button class="jtab active" data-view="steps">Progress</button>
+      <button class="jtab" data-view="logs">Logs</button>
+    </div>
+    <div class="steps" id="steps"></div>
+    <div class="steps hidden" id="logs"></div>
+    <div id="scores" class="scores"></div>
+    <div id="output"></div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+let poll = null, OPTS = null, CURLIST = 'active', PAGE = 1, PER = 10, IDEAS = [];
+
+async function checkHealth() {
+  try { const d = await (await fetch('/api/health')).json();
+    if (!d.providers.gemini && !d.providers.groq) {
+      const w=$('#providerWarn'); w.textContent='No LLM provider set. Add GEMINI_API_KEYS in .env.'; w.classList.remove('hidden'); }
+  } catch(e){}
+}
+
+// ---- Options (exam/class/subject + params) --------------------------------
+async function loadOptions() {
+  OPTS = await (await fetch('/api/options')).json();
+  const exams = OPTS.exams;
+  const ex = $('#fExam');
+  ex.innerHTML = '<option value="">Any exam</option>' +
+    Object.keys(exams).map(k => `<option value="${k}">${exams[k].label}</option>`).join('');
+  ex.onchange = refreshExamDependent;
+  refreshExamDependent();
+
+  // Params
+  const p = OPTS.params;
+  $('#pDuration').innerHTML = p.durations.map(d => `<option ${d===p.default_duration?'selected':''}>${d}</option>`).join('');
+  $('#pVoice').innerHTML = Object.entries(p.voices).map(([k,l]) => `<option value="${k}" ${k===p.default_voice?'selected':''}>${l}</option>`).join('');
+  $('#pTone').innerHTML = Object.entries(p.tones).map(([k,s]) => `<option value="${k}" ${k===p.default_tone?'selected':''}>${k==='auto'?'Auto (best hook)':s}</option>`).join('');
+}
+
+function refreshExamDependent() {
+  const k = $('#fExam').value;
+  const exam = k && OPTS.exams[k];
+  const cls = $('#fClass'), sub = $('#fSubject');
+  const classes = exam ? exam.classes : [];
+  $('#fClassLabel').style.display = classes.length ? '' : 'none';
+  cls.style.display = classes.length ? '' : 'none';
+  cls.innerHTML = '<option value="">Any class</option>' + classes.map(c => `<option>${c}</option>`).join('');
+  const subs = exam ? exam.subjects : [];
+  sub.innerHTML = '<option value="">Any subject</option>' + subs.map(s => `<option>${s}</option>`).join('');
+}
+
+// ---- Ideas table + pagination + soft delete -------------------------------
+function renderTable() {
+  const total = IDEAS.length;
+  const made = IDEAS.filter(i => i.status==='made').length;
+  $('#listTitle').textContent = CURLIST==='deleted' ? 'Deleted ideas' : 'Idea repository';
+  $('#ideaCount').textContent = CURLIST==='deleted'
+    ? (total ? `— ${total} deleted` : '')
+    : (total ? `— ${total} ideas, ${made} made` : '');
+
+  const pages = Math.max(1, Math.ceil(total / PER));
+  if (PAGE > pages) PAGE = pages;
+  const slice = IDEAS.slice((PAGE-1)*PER, PAGE*PER);
+  const body = $('#ideaBody');
+  if (!total) {
+    body.innerHTML = `<tr><td colspan="3" class="muted">${CURLIST==='deleted'?'No deleted ideas.':'No ideas yet. Generate some from the left.'}</td></tr>`;
+    $('#pager').innerHTML = ''; return;
+  }
+  body.innerHTML = slice.map(i => {
+    const tags = [i.exam, i.klass, i.subject].filter(Boolean).map(t=>`<span class="tag">${t}</span>`).join('');
+    const made = i.status==='made';
+    const actions = CURLIST==='deleted'
+      ? `<button class="ghost" data-restore="${i.id}">Restore</button>`
+      : `<button class="primary" data-make="${escAttr(i.title)}">${made?'Make again':'Make'}</button>
+         <button class="danger" data-del="${i.id}">Delete</button>`;
+    return `<tr class="${made?'made':''}">
+      <td><div class="ttl">${esc(i.title)} ${made&&CURLIST!=='deleted'?'<span class="badge">made</span>':''}</div>
+          <div class="sub2">${esc(i.hook||i.why_visual||'')}</div></td>
+      <td><div class="tags">${tags||'<span class="sub2">—</span>'}</div></td>
+      <td><div class="rowbtns">${actions}</div></td></tr>`;
+  }).join('');
+
+  body.querySelectorAll('[data-make]').forEach(b => b.onclick = () => openParams(b.dataset.make));
+  body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => act('/api/ideas/delete', b.dataset.del));
+  body.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => act('/api/ideas/restore', b.dataset.restore));
+
+  $('#pager').innerHTML = `<button class="ghost" ${PAGE<=1?'disabled':''} id="prev">Prev</button>
+     <span>Page ${PAGE} / ${pages}</span>
+     <button class="ghost" ${PAGE>=pages?'disabled':''} id="next">Next</button>`;
+  const prev=$('#prev'), next=$('#next');
+  if(prev) prev.onclick=()=>{PAGE--;renderTable();};
+  if(next) next.onclick=()=>{PAGE++;renderTable();};
+}
+function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function escAttr(s){return (s||'').replace(/"/g,'&quot;');}
+
+async function loadList() {
+  const url = CURLIST==='deleted' ? '/api/ideas/deleted' : '/api/ideas';
+  const d = await (await fetch(url)).json();
+  IDEAS = d.ideas || []; renderTable();
+}
+
+async function act(url, id) {
+  const d = await (await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})).json();
+  await loadList();
+}
+
+async function generateNew() {
+  const btn=$('#generate'); btn.disabled=true; const o=btn.textContent; btn.textContent='Generating…';
+  try {
+    const body = { exam:$('#fExam').value, klass:$('#fClass').value, subject:$('#fSubject').value };
+    const d = await (await fetch('/api/ideas/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+    if (d.error) alert(d.error); else { CURLIST='active'; setToggle(); IDEAS=d.ideas||[]; PAGE=1; renderTable(); }
+  } catch(e){ alert('Failed to generate ideas.'); }
+  finally { btn.disabled=false; btn.textContent=o; }
+}
+
+function setToggle(){ document.querySelectorAll('#listToggle button').forEach(b=>b.classList.toggle('active', b.dataset.list===CURLIST)); }
+
+// ---- Per-short params + create --------------------------------------------
+let pendingTitle = null;
+function openParams(title){
+  pendingTitle = title;
+  $('#paramFor').textContent = title;
+  $('#params').classList.add('open');
+  $('#params').scrollIntoView({behavior:'smooth', block:'center'});
+}
+function closeParams(){ $('#params').classList.remove('open'); pendingTitle=null; }
+
+function openDrawer(){ $('#job').classList.add('open'); $('#scrim').classList.add('open'); }
+function closeDrawer(){ $('#job').classList.remove('open'); $('#scrim').classList.remove('open'); }
+
+async function create() {
+  const body = { title: pendingTitle, duration:$('#pDuration').value, voice:$('#pVoice').value, tone:$('#pTone').value };
+  closeParams();
+  const d = await (await fetch('/api/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  if (d.error){ alert(d.error); return; }
+  $('#jobTitle').textContent = body.title;
+  $('#output').innerHTML=''; $('#scores').innerHTML=''; $('#steps').innerHTML=''; $('#logs').innerHTML=''; $('#jobTimer').textContent='⏱ 0:00';
+  openDrawer();
+  if (poll) clearInterval(poll);
+  poll = setInterval(()=>status(d.job_id), 1500); status(d.job_id);
+}
+
+// ---- Player / publish kit (unchanged) -------------------------------------
+function renderPlayer(outputs) {
+  const hasHi=!!outputs.hi, hasEn=!!outputs.en;
+  const box=$('#output'); const meta=outputs.meta||{}; const thumb=outputs.thumbnail;
+  box.innerHTML = `
+    <div class="promo">
+      <div>
+        <div class="fieldlabel">Short video <span class="hint">(includes Pi Lens outro)</span></div>
+        <div class="langtabs">
+          ${hasHi?'<button data-lang="hi" class="tab">Hinglish</button>':''}
+          ${hasEn?'<button data-lang="en" class="tab">English</button>':''}
+        </div>
+        <video id="player" controls autoplay loop playsinline crossorigin="anonymous"></video>
+        <div class="dlrow">
+          <a class="dl" id="dl" download>Download MP4</a>
+          <a class="dl" id="dlsrt" download>Download captions (.srt)</a>
+        </div>
+        <div class="hint">Upload the .srt as your subtitle file on YouTube.</div>
+      </div>
+      <div class="promo-meta" style="flex:1 1 300px; min-width:280px;">
+        <div class="kithdr">Publish kit</div>
+        ${thumb?`<div class="fieldlabel">Thumbnail</div><img class="thumb" src="${thumb}"/><div><a class="dl" href="${thumb}" download>Download thumbnail</a></div>`:''}
+        ${meta.title?`<div class="fieldlabel">Title <button class="copy" data-copy="title">copy</button></div><div class="field" id="metaTitle"></div>`:''}
+        ${meta.description?`<div class="fieldlabel">Description &amp; app link <button class="copy" data-copy="desc">copy</button></div><textarea class="field ta" id="metaDesc" readonly></textarea>`:''}
+        ${(!meta.title&&!thumb)?'<div class="field">Publish kit is being generated…</div>':''}
+      </div>
+    </div>`;
+  if (meta.title) box.querySelector('#metaTitle').textContent = meta.title;
+  if (meta.description) box.querySelector('#metaDesc').value = meta.description;
+  box.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{const t=b.dataset.copy==='title'?meta.title:meta.description;navigator.clipboard.writeText(t||'').then(()=>{b.textContent='copied';setTimeout(()=>b.textContent='copy',1200);});});
+  const player=box.querySelector('#player'), dl=box.querySelector('#dl'), dlsrt=box.querySelector('#dlsrt');
+  function show(lang){
+    const o=outputs[lang]; if(!o) return;
+    const t=player.currentTime||0; player.innerHTML=''; player.src=o.video;
+    if(o.captions){const tr=document.createElement('track');tr.kind='subtitles';tr.srclang=lang;tr.default=true;tr.label=lang==='hi'?'Hinglish':'English';tr.src=o.captions;player.appendChild(tr);}
+    dl.href=o.video; if(dlsrt){if(o.srt){dlsrt.href=o.srt;dlsrt.style.display='';}else dlsrt.style.display='none';}
+    player.load();
+    player.addEventListener('loadedmetadata',()=>{try{player.currentTime=Math.min(t,(player.duration||t));}catch(e){}player.play().catch(()=>{});if(player.textTracks[0])player.textTracks[0].mode='showing';},{once:true});
+    box.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));
+  }
+  box.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.lang));
+  show(hasHi?'hi':'en');
+}
+
+function fmtClock(sec){sec=Math.max(0,Math.round(sec||0));const m=Math.floor(sec/60),s=sec%60;return `${m}:${String(s).padStart(2,'0')}`;}
+function fmtT(t){return `<span class="t">${fmtClock(t)}</span>`;}
+
+async function status(id){
+  const d=await (await fetch('/api/status/'+id)).json();
+  $('#jobStatus').textContent=d.status; $('#jobTimer').textContent='⏱ '+fmtClock(d.elapsed);
+  const steps=d.steps||[];
+  $('#steps').innerHTML=steps.map((s,i)=>{const msg=s&&s.msg!==undefined?s.msg:s;const t=s&&s.t!==undefined?s.t:0;const now=(i===steps.length-1&&d.status==='running');return now?`<div class="now">▶ ${fmtT(t)} ${msg}</div>`:`<div>${fmtT(t)} • ${msg}</div>`;}).join('');
+  $('#steps').scrollTop=$('#steps').scrollHeight;
+  const logs=d.logs||[];
+  $('#logs').innerHTML=logs.map(l=>`<div>${fmtT(l.t)} ${(l.line||'').replace(/</g,'&lt;')}</div>`).join('');
+  $('#logs').scrollTop=$('#logs').scrollHeight;
+  if(d.verdict&&d.verdict.scores){const s=d.verdict.scores;$('#scores').innerHTML=`<span class="pill">Clarity ${s.clarity||'-'}/5</span><span class="pill">Sense ${s.sense||'-'}/5</span><span class="pill">Clear ${s.comprehension||'-'}/5</span><span class="pill">Sync ${s.sync||'-'}/5</span><span class="pill">${d.verdict.approved?'✓ approved':'↺ revised'}</span>`;}
+  if(d.status==='done'&&d.outputs&&(d.outputs.en||d.outputs.hi)){clearInterval(poll);renderPlayer(d.outputs);loadList();}
+  if(d.status==='error'){clearInterval(poll);$('#output').innerHTML=`<div class="warn">${(d.error||'Failed').slice(0,600)}</div>`;}
+}
+
+// ---- Wire up --------------------------------------------------------------
+$('#generate').onclick = generateNew;
+$('#paramGo').onclick = create;
+$('#paramCancel').onclick = closeParams;
+$('#jobClose').onclick = closeDrawer;
+$('#scrim').onclick = closeDrawer;
+document.querySelectorAll('#listToggle button').forEach(b=>b.onclick=()=>{CURLIST=b.dataset.list;PAGE=1;setToggle();loadList();});
+document.querySelectorAll('.jtab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.jtab').forEach(x=>x.classList.toggle('active',x===b));const v=b.dataset.view;$('#steps').classList.toggle('hidden',v!=='steps');$('#logs').classList.toggle('hidden',v!=='logs');});
+
+checkHealth();
+loadOptions().then(loadList);
+</script>
+</body>
+</html>

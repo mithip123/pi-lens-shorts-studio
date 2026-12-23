@@ -1,0 +1,30 @@
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python and editor state
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+.vscode/
+.idea/
+
+# Generated ideas, videos, narration, render logs and intermediate scenes
+data/
+media/
+
+# Local experiments, backups and scratch files
+*.bak
+*~
+Untitled-*
+fix/
